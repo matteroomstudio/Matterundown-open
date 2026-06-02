@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matterundown</title>
+  <meta name="description" content="專業的拍攝流程時間管理工具">
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231e1e1e'/><text x='50' y='68' font-size='60' font-family='Inter,sans-serif' font-weight='700' fill='%2306b6d4' text-anchor='middle'>R</text></svg>">
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { colors: { dark: { bg: '#1e1e1e', card: '#2a2a2a', border: '#3a3a3a', hover: '#333333' } } } }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    .glass {
+      backdrop-filter: blur(10px);
+      background: rgba(42, 42, 42, 0.8);
+    }
+
+    .chip {
+      transition: all 0.2s ease;
+    }
+
+    .chip:hover {
+      transform: scale(1.05);
+    }
+
+    .drag-handle {
+      cursor: grab;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .sortable-ghost {
+      opacity: 0.4;
+      background: #4a4a4a !important;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #1e1e1e;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #4a4a4a;
+      border-radius: 3px;
+    }
+
+    .tag-dropdown {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .export-row {
+      display: flex;
+      padding: 12px 16px;
+      border-bottom: 1px solid #3a3a3a;
+      align-items: flex-start;
+    }
+
+    .export-time-col {
+      width: 80px;
+      flex-shrink: 0;
+    }
+
+    .export-time {
+      font-size: 15px;
+      font-weight: 700;
+      color: white;
+    }
+
+    .export-duration {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+
+    .export-content-col {
+      flex: 1;
+      padding-left: 12px;
+    }
+
+    .export-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: white;
+      margin-bottom: 3px;
+    }
+
+    .export-note {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-bottom: 6px;
+    }
+
+    .export-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+
+    .export-tag {
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 500;
+      display: inline-block;
+      text-align: center;
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .export-img {
+      max-height: 60px;
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .mobile-stack {
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .mobile-full {
+        width: 100%;
+      }
+    }
+
+    /* ===== 黑白線條框按鈕（對齊入口網頁）===== */
+    .glow-btn {
+      position: relative;
+      background: #161616;
+      border: 1px solid #2d2d2d;
+      color: #e5e5e5;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+    }
+
+    .glow-btn:hover {
+      background: #1f1f1f;
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #fff;
+    }
+
+    .glow-btn:active {
+      background: #252525;
+      transform: scale(0.99);
+    }
+
+
+    /* 快速瀏覽表格 */
+    .quick-table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid #3a3a3a;
+    }
+
+    .quick-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .quick-table th {
+      background: #2a2a2a;
+      color: #9ca3af;
+      font-weight: 500;
+      padding: 8px 12px;
+      text-align: left;
+      border-bottom: 1px solid #3a3a3a;
+      white-space: nowrap;
+    }
+
+    .quick-table th:first-child {
+      border-radius: 12px 0 0 0;
+    }
+
+    .quick-table th:last-child {
+      border-radius: 0 12px 0 0;
+    }
+
+    .quick-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #2d2d2d;
+      color: #e5e7eb;
+      vertical-align: middle;
+    }
+
+    .quick-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .quick-table tr:hover td {
+      background: #333;
+    }
+
+    .quick-table .anchor-cell {
+      color: #f59e0b;
+      font-size: 11px;
+    }
+  </style>
+</head>
+
+<body class="bg-dark-bg text-gray-100 min-h-screen">
+  <div id="app">
+    <!-- 登入畫面 -->
+    <div v-if="showLoginScreen" class="fixed inset-0 z-[100] bg-dark-bg flex items-center justify-center">
+      <div class="bg-dark-card border border-dark-border rounded-2xl p-8 w-full max-w-sm mx-4 shadow-2xl">
+        <div class="text-center mb-6">
+          <div
+            class="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <h1 class="text-2xl font-bold text-white">Matterundown</h1>
+          <p class="text-gray-400 text-sm mt-1">請輸入密碼以繼續</p>
+        </div>
+        <form @submit.prevent="handleLogin">
+          <input v-model="loginPassword" type="password" placeholder="請輸入密碼"
+            class="w-full px-4 py-3 bg-dark-bg border border-dark-border rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 mb-3"
+            autofocus>
+          <p v-if="loginError" class="text-rose-400 text-sm mb-3 text-center">{{ loginError }}</p>
+          <button type="submit" :disabled="loginLoading"
+            class="w-full py-3 glow-btn rounded-xl text-white font-medium disabled:opacity-50">
+            <span v-if="loginLoading">驗證中...</span>
+            <span v-else>進入</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 同步狀態指示器 -->
+    <div v-if="syncStatus !== 'hidden'"
+      class="fixed bottom-4 right-4 z-50 px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all pointer-events-none"
+      :class="{
+           'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30': syncStatus === 'synced',
+           'bg-amber-500/20 text-amber-400 border border-amber-500/30': syncStatus === 'syncing',
+           'bg-rose-500/20 text-rose-400 border border-rose-500/30': syncStatus === 'error',
+           'bg-blue-500/20 text-blue-400 border border-blue-500/30': syncStatus === 'offline'
+         }">
+      <span v-if="syncStatus === 'synced'">✓ 已同步</span>
+      <span v-else-if="syncStatus === 'syncing'">⟳ 同步中...</span>
+      <span v-else-if="syncStatus === 'error'">✕ 同步失敗</span>
+      <span v-else-if="syncStatus === 'offline'">◎ 離線模式</span>
+    </div>
+    <div v-if="currentView === 'home'" class="min-h-screen">
+      <header class="glass sticky top-0 z-50 border-b border-dark-border">
+        <div class="max-w-4xl mx-auto px-4 py-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div
+                class="w-9 h-9 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <h1 class="text-lg font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
+                Matterundown</h1>
+            </div>
+            <button @click="openProjectEditor(null)" class="glow-btn px-4 py-2 text-gray-300">
+              新增
+            </button>
+          </div>
+        </div>
+      </header>
+      <div class="max-w-4xl mx-auto px-4 py-4">
+        <div class="relative">
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor"
+            viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input v-model="searchQuery" type="text" placeholder="搜尋專案..."
+            class="w-full pl-10 pr-4 py-2.5 bg-dark-card border border-dark-border rounded-xl text-sm focus:outline-none focus:border-blue-500">
+        </div>
+      </div>
+      <div class="max-w-4xl mx-auto px-4 pb-8">
+        <div v-if="filteredProjects.length === 0" class="text-center py-16">
+          <div class="w-16 h-16 mx-auto mb-4 bg-dark-card rounded-2xl flex items-center justify-center">
+            <svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+            </svg>
+          </div>
+          <p class="text-gray-400">尚無專案</p>
+        </div>
+        <div v-else class="space-y-3">
+          <div v-for="project in filteredProjects" :key="project.id" @click="openProject(project.id)"
+            class="bg-dark-card border border-dark-border rounded-xl p-4 hover:border-blue-500/50 cursor-pointer transition-all">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <h3 class="font-semibold truncate mb-1">{{ project.name }}</h3>
+                <div class="flex flex-wrap gap-3 text-xs text-gray-400 mb-2">
+                  <span class="flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+                      viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>{{ project.date }}</span>
+                  <span class="flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+                      viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>{{ project.location }}</span>
+                  <span class="flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+                      viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>{{ project.globalStartTime }}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span v-for="tag in project.tags" :key="tag.id" class="px-2 py-0.5 rounded-full text-xs"
+                    :style="{ backgroundColor: tag.color + '25', color: tag.color }">{{ tag.name }}</span>
+                </div>
+              </div>
+              <button @click.stop="openProjectEditor(project)" class="p-1.5 hover:bg-dark-bg rounded-lg ml-2">
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="currentView === 'project' && currentProject" class="min-h-screen">
+      <header class="glass sticky top-0 z-50 border-b border-dark-border">
+        <div class="max-w-4xl mx-auto px-4 py-3">
+          <div class="flex items-center justify-between">
+            <button @click="goHome" class="flex items-center gap-1.5 text-gray-400 hover:text-white text-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>返回
+            </button>
+            <div class="flex items-center gap-2">
+              <button @click="toggleLock"
+                :class="currentProject.isLocked ? 'text-amber-400 border-amber-500/40' : 'text-gray-400'"
+                class="glow-btn p-2">
+                <svg v-if="currentProject.isLocked" class="w-4 h-4" fill="none" stroke="currentColor"
+                  viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                </svg>
+              </button>
+              <button @click="shareProject" class="glow-btn p-2 text-gray-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="max-w-4xl mx-auto px-4 py-4">
+        <div @click="!currentProject.isLocked && openProjectEditor(currentProject)"
+          :class="currentProject.isLocked ? '' : 'cursor-pointer hover:border-blue-500/50'"
+          class="bg-dark-card border border-dark-border rounded-xl p-4">
+          <h2 class="text-xl font-bold mb-2">{{ currentProject.name }}</h2>
+          <div class="flex flex-wrap gap-3 text-sm text-gray-400 mb-3">
+            <span class="flex items-center gap-1"><svg class="w-4 h-4" fill="none" stroke="currentColor"
+                viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>{{ currentProject.date }}</span>
+            <span class="flex items-center gap-1"><svg class="w-4 h-4" fill="none" stroke="currentColor"
+                viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>{{ currentProject.location }}</span>
+            <span class="flex items-center gap-1"><svg class="w-4 h-4" fill="none" stroke="currentColor"
+                viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>{{ currentProject.globalStartTime }}</span>
+            <a v-if="currentProject.link" :href="currentProject.link" target="_blank" @click.stop
+              class="flex items-center gap-1 text-blue-400"><svg class="w-4 h-4" fill="none" stroke="currentColor"
+                viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>連結</a>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <span v-for="tag in currentProject.tags" :key="tag.id" class="px-2.5 py-1 rounded-full text-xs font-medium"
+              :style="{ backgroundColor: tag.color + '25', color: tag.color }">{{ tag.name }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="max-w-4xl mx-auto px-4 pb-8">
+        <!-- 快速瀏覽表格 -->
+        <div v-if="currentProject.items.length > 0" class="mb-4">
+          <button @click="showQuickBrowse = !showQuickBrowse"
+            class="flex items-center gap-2 mb-2 w-full text-left group">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 10h18M3 6h18M3 14h18M3 18h18" />
+            </svg>
+            <span class="text-sm font-medium text-gray-300">快速瀏覽</span>
+            <svg class="w-3.5 h-3.5 text-gray-500 ml-auto transition-transform"
+              :class="showQuickBrowse ? 'rotate-0' : '-rotate-90'" fill="none" stroke="currentColor"
+              viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          <div v-if="showQuickBrowse" class="quick-table-wrap">
+            <table class="quick-table">
+              <thead>
+                <tr>
+                  <th style="width:32px"></th>
+                  <th>#</th>
+                  <th>項目</th>
+                  <th>開始</th>
+                  <th>結束</th>
+                  <th>時長</th>
+                  <th>標簺</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, index) in currentProject.items" :key="'qt-'+item.id"
+                  :class="item.done ? 'opacity-40' : ''">
+                  <td style="padding: 6px 8px;">
+                    <input type="checkbox" :checked="item.done" @change="toggleCompleted(item)"
+                      class="w-3.5 h-3.5 rounded accent-cyan-400 cursor-pointer" />
+                  </td>
+                  <td class="text-gray-500 text-xs">{{ index + 1 }}</td>
+                  <td>
+                    <span class="font-medium" :class="item.done ? 'line-through text-gray-500' : ''">{{ item.name
+                      }}</span>
+                    <span v-if="item.type === 'anchor'" class="anchor-cell ml-1">⚓</span>
+                  </td>
+                  <td class="font-mono text-cyan-400">{{ item.type === 'anchor' ? item.fixedTime :
+                    getItemStartTime(index) }}</td>
+                  <td class="font-mono text-gray-400">{{ getItemEndTime(index) }}</td>
+                  <td class="text-gray-400">{{ item.duration }}分</td>
+                  <td>
+                    <div class="flex flex-wrap gap-1">
+                      <span v-for="tag in item.tags" :key="'qt-tag-'+tag.id" class="px-1.5 py-0.5 rounded text-xs"
+                        :style="{ backgroundColor: tag.color + '25', color: tag.color }">
+                        {{ tag.name }}
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-semibold">拍攝流程</h3>
+          <button v-if="!currentProject.isLocked" @click="addItem" class="glow-btn px-3 py-1.5 text-sm">新增項目
+          </button>
+        </div>
+
+        <div class="bg-dark-card rounded-xl border border-dark-border overflow-hidden">
+          <div id="items-container" class="divide-y divide-dark-border">
+            <div v-for="(item, index) in currentProject.items" :key="item.id"
+              class="p-4 hover:bg-dark-hover transition-all" :class="item.done ? 'opacity-30 pointer-events-none' : ''"
+              :data-id="item.id">
+              <div class="flex gap-3">
+                <div class="drag-handle shrink-0" :class="{'opacity-30': currentProject.isLocked}">
+                  <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16" />
+                  </svg>
+                </div>
+                <div class="shrink-0 w-20">
+                  <div class="text-base font-bold text-white">{{ item.type === 'anchor' ? item.fixedTime :
+                    getItemStartTime(index) }}</div>
+                  <div class="text-xs text-gray-400">{{ item.duration }}分鐘</div>
+                  <button @click="!currentProject.isLocked && toggleItemType(item)" :disabled="currentProject.isLocked"
+                    class="mt-1" :title="item.type === 'anchor' ? '固定時間' : '流動時間'">
+                    <svg v-if="item.type === 'anchor'" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor"
+                      viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 15v5m-3-3l3 3 3-3M5 10V7a2 2 0 012-2h10a2 2 0 012 2v3" />
+                    </svg>
+                    <svg v-else class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </button>
+                  <div v-if="item.type === 'anchor' && getTimeGap(index) !== null" class="text-xs mt-1">
+                    <span v-if="getTimeGap(index) > 0" class="text-emerald-400">+{{ getTimeGap(index) }}分</span>
+                    <span v-else-if="getTimeGap(index) < 0" class="text-rose-400">{{ getTimeGap(index) }}分</span>
+                  </div>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <input v-model="item.name" type="text" placeholder="項目名稱" :disabled="currentProject.isLocked"
+                    class="w-full text-base font-semibold bg-transparent border-b border-transparent hover:border-dark-border focus:border-blue-500 py-0.5 mb-1 focus:outline-none disabled:opacity-50">
+                  <textarea v-model="item.note" placeholder="備註..." rows="1" :disabled="currentProject.isLocked"
+                    class="w-full bg-transparent text-sm text-gray-300 border-b border-transparent hover:border-dark-border focus:border-blue-500 py-0.5 focus:outline-none resize-none disabled:opacity-50"></textarea>
+                  <div class="flex flex-wrap gap-2 mt-2 text-xs">
+                    <div v-if="item.type === 'anchor'" class="flex items-center gap-1">
+                      <span class="text-gray-500">固定:</span>
+                      <input v-model="item.fixedTime" type="time" :disabled="currentProject.isLocked"
+                        class="bg-dark-bg border border-dark-border rounded px-1.5 py-0.5 text-xs focus:outline-none disabled:opacity-50">
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <span class="text-gray-500">時長:</span>
+                      <input v-model.number="item.duration" type="number" min="1" :disabled="currentProject.isLocked"
+                        class="w-12 bg-dark-bg border border-dark-border rounded px-1.5 py-0.5 text-xs focus:outline-none disabled:opacity-50">
+                      <span class="text-gray-500">分</span>
+                    </div>
+                  </div>
+                  <div v-if="item.image" class="mt-2">
+                    <img :src="item.image" alt=""
+                      class="max-h-20 rounded cursor-pointer hover:opacity-80 transition-opacity"
+                      @click="openImageLightbox(item.image)">
+                    <button v-if="!currentProject.isLocked" @click="removeItemImage(item)"
+                      class="text-xs text-rose-400 mt-1">移除</button>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 mt-2 relative">
+                    <span v-for="tag in item.tags" :key="tag.id"
+                      @click="!currentProject.isLocked && removeItemTag(item, tag)"
+                      :class="{'cursor-pointer': !currentProject.isLocked}" class="px-2 py-0.5 rounded-full text-xs"
+                      :style="{ backgroundColor: tag.color + '25', color: tag.color }">{{ tag.name }}<span
+                        v-if="!currentProject.isLocked"> ×</span></span>
+                    <div v-if="!currentProject.isLocked" class="relative">
+                      <button @click="toggleItemTagDropdown(item)"
+                        class="px-2 py-0.5 rounded-full text-xs bg-dark-bg text-gray-400 border border-dashed border-dark-border">+</button>
+                      <div v-if="showItemTagDropdown && selectedItem?.id === item.id"
+                        class="absolute left-0 top-full mt-1 w-48 bg-dark-card border border-dark-border rounded-lg shadow-xl z-30">
+                        <div class="p-2 border-b border-dark-border">
+                          <div class="flex gap-1"><input v-model="newItemTagName" type="text" placeholder="新標籤"
+                              @keyup.enter="addNewItemTag"
+                              class="flex-1 bg-dark-bg border border-dark-border rounded px-2 py-1 text-xs focus:outline-none focus:border-blue-500"><button
+                              @click="addNewItemTag" class="px-2 py-1 bg-blue-600 rounded text-xs">+</button></div>
+                        </div>
+                        <div class="p-1 max-h-32 overflow-y-auto">
+                          <div v-for="tag in currentProjectItemTags" :key="'dd-'+tag.id"
+                            class="flex items-center justify-between p-1.5 hover:bg-dark-hover rounded group">
+                            <button @click="addTagToItemFromDropdown(tag)"
+                              class="flex items-center gap-2 flex-1 text-left"><span class="w-2.5 h-2.5 rounded-full"
+                                :style="{ backgroundColor: tag.color }"></span><span class="text-xs">{{ tag.name
+                                }}</span></button>
+                            <div class="flex gap-0.5 opacity-0 group-hover:opacity-100">
+                              <button @click.stop="startEditTagName(tag)" class="p-0.5"><svg
+                                  class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                </svg></button>
+                              <button @click.stop="openColorPicker(tag, 'item')" class="p-0.5"><svg
+                                  class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                                </svg></button>
+                              <button @click.stop="deleteItemTagFromPool(tag)" class="p-0.5"><svg
+                                  class="w-3 h-3 text-gray-400 hover:text-rose-400" fill="none" stroke="currentColor"
+                                  viewBox="0 0 24 24">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg></button>
+                            </div>
+                          </div>
+                          <div v-if="currentProjectItemTags.length === 0"
+                            class="text-xs text-gray-500 text-center py-2">尚無標籤</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="shrink-0 flex flex-col gap-1">
+                  <button v-if="item.link" @click="openLink(item.link)" class="p-1.5 hover:bg-blue-500/20 rounded"><svg
+                      class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg></button>
+                  <button v-if="!currentProject.isLocked" @click="editItemLink(item)"
+                    class="p-1.5 hover:bg-white/10 rounded group" title="編輯連結"><svg
+                      class="w-4 h-4 text-gray-200 group-hover:text-white" fill="none" stroke="currentColor"
+                      viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg></button>
+                  <label v-if="!currentProject.isLocked" class="p-1.5 hover:bg-white/10 rounded cursor-pointer group"
+                    title="上傳圖片"><svg class="w-4 h-4 text-gray-200 group-hover:text-white" fill="none"
+                      stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg><input type="file" accept="image/*" @change="uploadItemImage($event, item)"></label>
+                  <button v-if="!currentProject.isLocked" @click="deleteItem(item)"
+                    class="p-1.5 hover:bg-rose-500/20 rounded group" title="刪除"><svg
+                      class="w-4 h-4 text-gray-200 hover:text-rose-400 group-hover:text-rose-400" fill="none"
+                      stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-if="currentProject.items.length === 0" class="text-center py-10 text-gray-500 text-sm">尚無項目</div>
+        </div>
+
+        <div v-if="currentProject.items.length > 0" class="mt-4">
+          <button @click="toggleTimelineChart" class="glow-btn w-full py-2.5 text-sm text-gray-300">
+            {{ showTimelineChart ? '收起時間圖表' : '查看時間圖表' }}
+          </button>
+        </div>
+
+        <!-- 時間圖表區域 -->
+        <div v-if="showTimelineChart && currentProject.items.length > 0"
+          class="mt-4 bg-dark-card border border-dark-border rounded-xl p-4">
+
+          <!-- 摘要列 -->
+          <div class="flex flex-wrap gap-4 mb-4 pb-3 border-b border-dark-border text-sm">
+            <div class="flex items-center gap-1.5 text-gray-300">
+              <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>開始 <strong>{{ getTimelineData()[0]?.startTime }}</strong></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-gray-300">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+              </svg>
+              <span>結束 <strong>{{ getTimelineData()[getTimelineData().length-1]?.endTime }}</strong></span>
+            </div>
+            <div v-for="item in getTimelineData().filter(d => d.type === 'anchor')" :key="'sum-'+item.id"
+              class="flex items-center gap-1.5 text-amber-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 15v5m-3-3l3 3 3-3M5 10V7a2 2 0 012-2h10a2 2 0 012 2v3" />
+              </svg>
+              <span>{{ item.name }} <strong>{{ item.startTime }}-{{ item.endTime }}</strong></span>
+            </div>
+          </div>
+
+
+          <!-- Timeline Infographic -->
+          <div class="overflow-x-auto">
+            <div :style="{
+              position: 'relative',
+              minWidth: Math.max(currentProject.items.length * 140, 700) + 'px',
+              width: '100%',
+              height: '320px'
+            }">
+
+              <!-- 中軸線 -->
+              <div
+                style="position: absolute; left: 0; right: 0; height: 2px; background: #4B5563; top: 50%; z-index: 0;">
+              </div>
+
+              <!-- 時長橫條（實際時間比例，偶數在軸上方，奇數在軸下方） -->
+              <div v-for="(item, idx) in getTimelineData()" :key="'bar-'+item.id" :style="{
+            position: 'absolute',
+            height: '7px',
+            left: getTimelinePosition(item.startMinutes) + '%',
+            width: Math.max(getTimelineWidth(item.startMinutes, item.endMinutes), 1.5) + '%',
+            backgroundColor: item.color + 'bb',
+            top: idx % 2 === 0 ? 'calc(50% - 18px)' : 'calc(50% + 12px)',
+            borderRadius: '4px',
+            zIndex: 1
+          }"></div>
+
+              <!-- 項目（等距排列） -->
+              <div v-for="(item, idx) in getTimelineData()" :key="'inf-'+item.id" :style="{
+                position: 'absolute',
+                left: ((idx + 0.5) / getTimelineData().length * 100) + '%',
+                top: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 3
+              }">
+
+                <!-- 軸上標記點 -->
+                <div :style="{
+                  position: 'absolute',
+                  width: '10px', height: '10px',
+                  left: '-5px', top: '-5px',
+                  borderRadius: '3px',
+                  backgroundColor: item.color,
+                  boxShadow: '0 0 0 3px ' + item.color + '35'
+                }"></div>
+
+                <!-- 時間標簺（偏移足夠，避免與横條重疊）-->
+                <div :style="{
+                  position: 'absolute',
+                  left: '-26px', width: '52px',
+                  textAlign: 'center',
+                  fontFamily: 'monospace',
+                  fontSize: '9px',
+                  color: '#6b7280',
+                  whiteSpace: 'nowrap',
+                  top: idx % 2 === 0 ? '30px' : '-38px',
+                  zIndex: 4
+                }">{{ item.startTime }}</div>
+
+                <!-- 上方（偶數項目） -->
+                <div v-if="idx % 2 === 0" :style="{
+                  position: 'absolute', bottom: '26px', left: '-4px',
+                  display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-start'
+                }">
+                  <div :style="{ width: '2px', height: '60px', backgroundColor: item.color + '55' }"></div>
+                  <div
+                    :style="{ borderLeft: '3px solid ' + item.color, paddingLeft: '8px', paddingBottom: '8px', maxWidth: '110px' }">
+                    <div
+                      style="font-size: 11px; font-weight: 600; color: #f3f4f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 104px; margin-bottom: 3px;">
+                      {{ item.name }}</div>
+                    <div style="font-size: 10px; white-space: nowrap;" :style="{ color: item.color }">{{ item.startTime
+                      }}-{{ item.endTime }}</div>
+                    <div style="font-size: 10px; color: #6b7280; margin-top: 2px;">{{ item.duration }}分</div>
+                  </div>
+                </div>
+
+                <!-- 下方（奇數項目） -->
+                <div v-else :style="{
+                  position: 'absolute', top: '26px', left: '-4px',
+                  display: 'flex', flexDirection: 'column', alignItems: 'flex-start'
+                }">
+                  <div :style="{ width: '2px', height: '60px', backgroundColor: item.color + '55' }"></div>
+                  <div
+                    :style="{ borderLeft: '3px solid ' + item.color, paddingLeft: '8px', paddingTop: '8px', maxWidth: '110px' }">
+                    <div
+                      style="font-size: 11px; font-weight: 600; color: #f3f4f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 104px; margin-bottom: 3px;">
+                      {{ item.name }}</div>
+                    <div style="font-size: 10px; white-space: nowrap;" :style="{ color: item.color }">{{ item.startTime
+                      }}-{{ item.endTime }}</div>
+                    <div style="font-size: 10px; color: #6b7280; margin-top: 2px;">{{ item.duration }}分</div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+        <div id="export-area"
+          style="position: absolute; left: -9999px; width: 600px; background: #1e1e1e; padding: 20px; border-radius: 12px;">
+          <div style="border-bottom: 2px solid #3a3a3a; padding-bottom: 12px; margin-bottom: 12px;">
+            <h2 style="font-size: 20px; font-weight: 700; color: white; margin-bottom: 6px;">{{ currentProject?.name }}
+            </h2>
+            <div style="display: flex; gap: 12px; color: #9ca3af; font-size: 12px;">
+              <span>📅 {{ currentProject?.date }}</span>
+              <span>📍 {{ currentProject?.location }}</span>
+              <span>⏰ {{ currentProject?.globalStartTime }}</span>
+            </div>
+          </div>
+          <div v-for="(item, index) in currentProject?.items" :key="'exp-' + item.id" class="export-row">
+            <div class="export-time-col">
+              <div class="export-time">{{ item.type === 'anchor' ? item.fixedTime : getItemStartTime(index) }}</div>
+              <div class="export-duration">{{ item.duration }}分鐘</div>
+            </div>
+            <div class="export-content-col">
+              <div class="export-name">{{ item.name }}</div>
+              <div class="export-note" v-if="item.note">{{ item.note }}</div>
+              <div class="export-tags" v-if="item.tags.length"><span v-for="tag in item.tags" :key="'exp-t-' + tag.id"
+                  class="export-tag" :style="{ backgroundColor: tag.color + '25', color: tag.color }">{{ tag.name
+                  }}</span></div>
+              <img v-if="item.image" :src="item.image" class="export-img">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模態框：放在 #app 根層級，獨立於任何視圖 -->
+    <div v-if="showProjectEditor" @click.self="closeProjectEditor"
+      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 cursor-pointer">
+      <div
+        class="bg-dark-card border border-dark-border rounded-2xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="p-4 border-b border-dark-border flex items-center justify-between sticky top-0 bg-dark-card z-10">
+          <h3 class="font-semibold">{{ editingProject.id ? '編輯專案' : '新增專案' }}</h3>
+          <button @click="closeProjectEditor" class="p-1.5 hover:bg-dark-bg rounded-lg"><svg
+              class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg></button>
+        </div>
+        <div class="p-4 space-y-4">
+          <div><label class="block text-xs text-gray-400 mb-1">專案名稱</label><input v-model="editingProject.name"
+              type="text" placeholder="輸入名稱"
+              class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="flex-1"><label class="block text-xs text-gray-400 mb-1">拍攝日期</label><input
+                v-model="editingProject.date" type="date"
+                class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+            </div>
+            <div class="flex-1"><label class="block text-xs text-gray-400 mb-1">開始時間</label><input
+                v-model="editingProject.globalStartTime" type="time"
+                class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+          <div><label class="block text-xs text-gray-400 mb-1">拍攝地點</label><input v-model="editingProject.location"
+              type="text" placeholder="輸入地點"
+              class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+          </div>
+          <div><label class="block text-xs text-gray-400 mb-1">專案連結</label><input v-model="editingProject.link"
+              type="url" placeholder="https://..."
+              class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">專案標籤</label>
+            <div class="flex flex-wrap gap-1.5 mb-2 min-h-[28px]">
+              <span v-for="tag in editingProject.tags" :key="tag.id"
+                class="px-2 py-0.5 rounded-full text-xs flex items-center gap-1"
+                :style="{ backgroundColor: tag.color + '25', color: tag.color }">{{ tag.name }}<button
+                  @click="removeProjectTag(tag)">×</button></span>
+            </div>
+            <div class="relative">
+              <button @click="showTagDropdown = !showTagDropdown"
+                class="w-full text-left bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm text-gray-400 flex items-center justify-between">
+                <span>選擇或新增標籤...</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              <div v-if="showTagDropdown"
+                class="absolute top-full left-0 right-0 mt-1 bg-dark-card border border-dark-border rounded-lg shadow-xl z-20 tag-dropdown">
+                <div class="p-2 border-b border-dark-border">
+                  <div class="flex gap-2"><input v-model="newProjectTagName" type="text" placeholder="新標籤名稱"
+                      @keyup.enter="addProjectTag"
+                      class="flex-1 bg-dark-bg border border-dark-border rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500"><button
+                      @click="addProjectTag" class="px-2 py-1.5 bg-blue-600 rounded text-xs">新增</button></div>
+                </div>
+                <div class="p-2 space-y-1 max-h-32 overflow-y-auto">
+                  <div v-for="tag in projectTagPool" :key="tag.id"
+                    class="flex items-center justify-between p-1.5 hover:bg-dark-hover rounded group">
+                    <button @click="selectProjectTag(tag)" class="flex items-center gap-2 flex-1 text-left"><span
+                        class="w-3 h-3 rounded-full" :style="{ backgroundColor: tag.color }"></span><span
+                        class="text-xs">{{ tag.name }}</span></button>
+                    <div class="flex gap-1 opacity-0 group-hover:opacity-100">
+                      <button @click="startEditPoolTagName(tag)" class="p-0.5" title="編輯名稱"><svg
+                          class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg></button>
+                      <button @click="openColorPickerForPoolTag(tag)" class="p-0.5" title="顏色"><svg
+                          class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                        </svg></button>
+                      <button @click="deletePoolTag(tag)" class="p-0.5" title="刪除"><svg
+                          class="w-3 h-3 text-gray-400 hover:text-rose-400" fill="none" stroke="currentColor"
+                          viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="p-4 border-t border-dark-border flex gap-2 sticky bottom-0 bg-dark-card">
+          <button v-if="editingProject.id" @click="deleteProject"
+            class="glow-btn px-3 py-2 text-rose-400 border-rose-500/30 text-sm">刪除</button>
+          <button v-if="editingProject.id" @click="duplicateProject" class="glow-btn px-3 py-2 text-sm">複製</button>
+          <button @click="closeProjectEditor" class="glow-btn flex-1 px-3 py-2 text-sm">取消</button>
+          <button @click="saveProject" class="glow-btn flex-1 px-3 py-2 text-sm font-medium">儲存</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showItemTagSelector" @click.self="closeItemTagSelector"
+      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 cursor-pointer">
+      <div class="bg-dark-card border border-dark-border rounded-xl w-full max-w-sm shadow-2xl">
+        <div class="p-3 border-b border-dark-border flex items-center justify-between">
+          <h3 class="text-sm font-semibold">選擇標籤</h3>
+          <button @click="closeItemTagSelector" class="p-1 hover:bg-dark-bg rounded"><svg class="w-4 h-4 text-gray-400"
+              fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg></button>
+        </div>
+        <div class="p-3">
+          <div class="flex gap-2 mb-3"><input v-model="newItemTagName" type="text" placeholder="新標籤名稱"
+              @keyup.enter="addNewItemTag"
+              class="flex-1 bg-dark-bg border border-dark-border rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500"><button
+              @click="addNewItemTag" class="px-2 py-1.5 bg-blue-600 rounded text-xs">新增</button></div>
+          <div class="space-y-1 max-h-40 overflow-y-auto">
+            <div v-for="tag in currentProjectItemTags" :key="tag.id"
+              class="flex items-center justify-between p-1.5 hover:bg-dark-hover rounded group">
+              <button @click="addTagToItem(tag)" class="flex items-center gap-2 flex-1 text-left"><span
+                  class="w-3 h-3 rounded-full" :style="{ backgroundColor: tag.color }"></span><span class="text-xs">{{
+                  tag.name }}</span></button>
+              <div class="flex gap-1 opacity-0 group-hover:opacity-100">
+                <button @click.stop="startEditTagName(tag)" class="p-0.5" title="編輯名稱"><svg
+                    class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg></button>
+                <button @click.stop="openColorPicker(tag, 'item')" class="p-0.5" title="顏色"><svg
+                    class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                  </svg></button>
+                <button @click.stop="deleteItemTagFromPool(tag)" class="p-0.5" title="刪除"><svg
+                    class="w-3 h-3 text-gray-400 hover:text-rose-400" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showColorPicker" @click.self="showColorPicker = false"
+      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 cursor-pointer">
+      <div class="bg-dark-card border border-dark-border rounded-xl w-full max-w-xs shadow-2xl p-4">
+        <h3 class="text-sm font-semibold mb-3 text-center">選擇顏色</h3>
+        <div class="grid grid-cols-5 gap-2">
+          <button v-for="color in colorPalette" :key="color" @click="applyColor(color)"
+            class="w-8 h-8 rounded-full hover:scale-110 transition-transform ring-2 ring-transparent hover:ring-white/50"
+            :style="{ backgroundColor: color }"></button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showLinkEditor" @click.self="closeLinkEditor"
+      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 cursor-pointer">
+      <div class="bg-dark-card border border-dark-border rounded-xl w-full max-w-sm shadow-2xl p-4">
+        <h3 class="text-sm font-semibold mb-3">編輯連結</h3>
+        <input v-model="editingLink" type="url" placeholder="https://..."
+          class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:border-blue-500">
+        <div class="flex gap-2"><button @click="closeLinkEditor"
+            class="flex-1 px-3 py-2 bg-dark-bg border border-dark-border rounded-lg text-sm">取消</button><button
+            @click="saveLinkEditor" class="flex-1 px-3 py-2 bg-blue-600 rounded-lg text-sm">儲存</button></div>
+      </div>
+    </div>
+
+    <div v-if="showTagNameEditor" @click.self="cancelEditTagName"
+      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 cursor-pointer">
+      <div class="bg-dark-card border border-dark-border rounded-xl w-full max-w-sm shadow-2xl p-4">
+        <h3 class="text-sm font-semibold mb-3">編輯標籤名稱</h3>
+        <input v-model="editingTagName" type="text"
+          class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:border-blue-500">
+        <div class="flex gap-2"><button @click="cancelEditTagName"
+            class="flex-1 px-3 py-2 bg-dark-bg border border-dark-border rounded-lg text-sm">取消</button><button
+            @click="saveEditTagName" class="flex-1 px-3 py-2 bg-blue-600 rounded-lg text-sm">儲存</button></div>
+      </div>
+    </div>
+
+    <!-- 圖片放大 Lightbox -->
+    <div v-if="lightboxImage" @click="closeLightbox"
+      class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 cursor-pointer">
+      <button @click="closeLightbox" class="absolute top-4 right-4 p-2 text-white/70 hover:text-white">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <img :src="lightboxImage" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl" @click.stop>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, computed, nextTick, watch } = Vue;
+    createApp({
+      setup() {
+        const colorPalette = ['#C97B7B', '#D4A574', '#C9B86B', '#7BBF7B', '#6B9DC9', '#7B7BC9', '#9B6BC9', '#4A4A4A', '#8A8A8A', '#CACACA'];
+        const currentView = ref('home');
+        const currentProjectId = ref(null);
+        const searchQuery = ref('');
+        // ========== API 同步功能 ==========
+        const API_URL = 'api.php';
+        const POLL_INTERVAL = 3000; // 輪詢間隔（毫秒）
+        const STORAGE_KEY = 'matterundown_data';
+
+        // 同步狀態
+        const syncStatus = ref('syncing'); // 'synced', 'syncing', 'error', 'offline', 'hidden'
+        const dataVersion = ref(0);
+        const isOnline = ref(true);
+        let pollTimer = null;
+        let saveDebounceTimer = null;
+        let isLoadingFromServer = false; // 防止載入時觸發儲存
+
+        // 登入相關狀態
+        const showLoginScreen = ref(true); // 預設顯示登入畫面
+        const loginPassword = ref('');
+        const loginError = ref('');
+        const loginLoading = ref(false);
+
+        // 檢查存取權限
+        const checkAccess = async () => {
+          try {
+            const result = await apiRequest('checkAccess');
+            if (result.success) {
+              // 如果已驗證（內網或已登入），隱藏登入畫面
+              if (result.isAuthenticated) {
+                showLoginScreen.value = false;
+                return true;
+              }
+              // 外網且未登入，顯示登入畫面
+              showLoginScreen.value = true;
+              return false;
+            }
+          } catch (e) {
+            console.warn('檢查權限失敗:', e);
+            // 如果無法連線，嘗試使用本地資料
+            showLoginScreen.value = false;
+            return true;
+          }
+          return false;
+        };
+
+        // 處理登入
+        const handleLogin = async () => {
+          if (!loginPassword.value) {
+            loginError.value = '請輸入密碼';
+            return;
+          }
+          loginLoading.value = true;
+          loginError.value = '';
+
+          try {
+            const result = await apiRequest('login', { password: loginPassword.value }, 'POST');
+            if (result.success) {
+              showLoginScreen.value = false;
+              loginPassword.value = '';
+              // 登入成功後載入資料
+              await loadFromServer();
+              startPolling();
+            } else {
+              loginError.value = result.message || '密碼錯誤';
+            }
+          } catch (e) {
+            loginError.value = '登入失敗，請稍後再試';
+          }
+          loginLoading.value = false;
+        };
+
+        // 從 localStorage 載入（離線備份）
+        const loadFromStorage = () => {
+          try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) return JSON.parse(saved);
+          } catch (e) { console.warn('載入本地資料失敗:', e); }
+          return null;
+        };
+
+        // 儲存到 localStorage（離線備份）
+        const saveToStorage = () => {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              projects: projects.value,
+              projectTagPool: projectTagPool.value,
+              version: dataVersion.value
+            }));
+          } catch (e) { console.warn('本地儲存失敗:', e); }
+        };
+
+        // API 請求封裝
+        const apiRequest = async (action, data = null, method = 'GET') => {
+          const url = method === 'GET' && data
+            ? `${API_URL}?action=${action}&${new URLSearchParams(data).toString()}`
+            : `${API_URL}?action=${action}`;
+
+          const options = { method };
+          if (method === 'POST' && data) {
+            options.headers = { 'Content-Type': 'application/json' };
+            options.body = JSON.stringify(data);
+          }
+
+          const response = await fetch(url, options);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        };
+
+        // 從伺服器載入資料
+        const loadFromServer = async (showStatus = true) => {
+          if (showStatus) syncStatus.value = 'syncing';
+          try {
+            const result = await apiRequest('getData', { version: dataVersion.value });
+            if (result.success) {
+              isOnline.value = true;
+              if (result.hasUpdate && result.data) {
+                isLoadingFromServer = true; // 標記正在載入，防止觸發儲存
+                projects.value = result.data.projects || [];
+                projectTagPool.value = result.data.projectTagPool || [];
+                dataVersion.value = result.version;
+                saveToStorage();
+                await nextTick(); // 等待 Vue 更新完成
+                isLoadingFromServer = false; // 載入完成
+              }
+              syncStatus.value = 'synced';
+              setTimeout(() => { if (syncStatus.value === 'synced') syncStatus.value = 'hidden'; }, 2000);
+              return true;
+            }
+          } catch (e) {
+            console.warn('伺服器連線失敗:', e);
+            isOnline.value = false;
+            syncStatus.value = 'offline';
+          }
+          return false;
+        };
+
+        // 儲存資料到伺服器
+        const saveToServer = async () => {
+          syncStatus.value = 'syncing';
+          try {
+            const result = await apiRequest('saveData', {
+              projects: projects.value,
+              projectTagPool: projectTagPool.value,
+              version: dataVersion.value
+            }, 'POST');
+
+            if (result.success) {
+              dataVersion.value = result.version;
+              isOnline.value = true;
+              syncStatus.value = 'synced';
+              saveToStorage();
+              setTimeout(() => { if (syncStatus.value === 'synced') syncStatus.value = 'hidden'; }, 2000);
+              return true;
+            } else if (result.conflict) {
+              // 有衝突，重新載入伺服器資料
+              syncStatus.value = 'error';
+              if (confirm('資料已被其他人更新，是否重新載入最新資料？')) {
+                dataVersion.value = 0;
+                await loadFromServer();
+              }
+            }
+          } catch (e) {
+            console.warn('儲存到伺服器失敗:', e);
+            isOnline.value = false;
+            syncStatus.value = 'offline';
+            saveToStorage();
+          }
+          return false;
+        };
+
+        // 防抖儲存
+        const debouncedSave = () => {
+          if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+          saveDebounceTimer = setTimeout(() => {
+            saveToServer();
+          }, 1000);
+        };
+
+        // 開始輪詢
+        const startPolling = () => {
+          stopPolling();
+          pollTimer = setInterval(async () => {
+            if (document.visibilityState === 'visible') {
+              await loadFromServer(false);
+            }
+          }, POLL_INTERVAL);
+        };
+
+        // 停止輪詢
+        const stopPolling = () => {
+          if (pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+          }
+        };
+
+        // 預設資料
+        const defaultProjects = [];
+        const defaultTagPool = [];
+
+        // 先從 localStorage 載入，然後嘗試從伺服器同步
+        const storedData = loadFromStorage();
+        const projects = ref(storedData?.projects || defaultProjects);
+        const projectTagPool = ref(storedData?.projectTagPool || defaultTagPool);
+        if (storedData?.version) dataVersion.value = storedData.version;
+        const showProjectEditor = ref(false);
+        const editingProject = ref({});
+        const newProjectTagName = ref('');
+        const showTagDropdown = ref(false);
+        const showItemTagSelector = ref(false);
+        const showItemTagDropdown = ref(false);
+        const selectedItem = ref(null);
+        const newItemTagName = ref('');
+        const showColorPicker = ref(false);
+        const colorPickerTarget = ref(null);
+        const colorPickerType = ref('');
+        const showLinkEditor = ref(false);
+        const editingLinkItem = ref(null);
+        const editingLink = ref('');
+        const showTagNameEditor = ref(false);
+        const editingTagTarget = ref(null);
+        const editingTagName = ref('');
+        const lightboxImage = ref(null);
+
+        const currentProject = computed(() => projects.value.find(p => p.id === currentProjectId.value));
+        const filteredProjects = computed(() => { if (!searchQuery.value) return projects.value; const q = searchQuery.value.toLowerCase(); return projects.value.filter(p => p.name.toLowerCase().includes(q) || p.date.includes(q)); });
+        const currentProjectItemTags = computed(() => currentProject.value?.itemTagPool || []);
+
+        const timeToMinutes = s => { if (!s) return 0; const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+        const minutesToTime = m => { const h = Math.floor(m / 60) % 24; return `${h.toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}`; };
+        const getItemStartTime = i => { if (!currentProject.value || i === 0) return currentProject.value?.globalStartTime || '00:00'; let t = timeToMinutes(currentProject.value.globalStartTime); for (let j = 0; j < i; j++) { const it = currentProject.value.items[j]; t = it.type === 'anchor' ? timeToMinutes(it.fixedTime) : t + (it.duration || 0); } return minutesToTime(t); };
+        const getItemEndTime = i => { if (!currentProject.value) return '00:00'; const it = currentProject.value.items[i]; return it.type === 'anchor' ? it.fixedTime : minutesToTime(timeToMinutes(getItemStartTime(i)) + (it.duration || 0)); };
+        const getTimeGap = i => { if (!currentProject.value || i === 0) return null; const it = currentProject.value.items[i]; if (it.type !== 'anchor') return null; return timeToMinutes(it.fixedTime) - timeToMinutes(getItemEndTime(i - 1)); };
+
+        const goHome = () => { currentView.value = 'home'; currentProjectId.value = null; };
+        const openProject = id => { currentProjectId.value = id; currentView.value = 'project'; nextTick(() => initSortable()); };
+        const openProjectEditor = p => { editingProject.value = p ? JSON.parse(JSON.stringify(p)) : { id: null, name: '', date: new Date().toISOString().split('T')[0], location: '', link: '', tags: [], globalStartTime: '09:00', isLocked: false, itemTagPool: [], items: [] }; showProjectEditor.value = true; showTagDropdown.value = false; };
+        const closeProjectEditor = () => { showProjectEditor.value = false; showTagDropdown.value = false; };
+        const saveProject = () => { if (!editingProject.value.name) return; if (editingProject.value.id) { const idx = projects.value.findIndex(p => p.id === editingProject.value.id); if (idx !== -1) projects.value[idx] = { ...editingProject.value }; } else { editingProject.value.id = 'proj-' + Date.now(); projects.value.push({ ...editingProject.value }); } closeProjectEditor(); };
+        const deleteProject = async () => {
+          if (!editingProject.value.id) return;
+          if (!confirm('確定要刪除此專案嗎？此動作無法復原。')) return;
+          try {
+            const result = await apiRequest('deleteProject', { id: editingProject.value.id }, 'POST');
+            if (result.success) {
+              projects.value = projects.value.filter(p => p.id !== editingProject.value.id);
+              if (result.version) dataVersion.value = result.version;
+              closeProjectEditor();
+              if (currentProject.value && currentProject.value.id === editingProject.value.id) {
+                currentView.value = 'home';
+                currentProjectId.value = null;
+              }
+            } else {
+              alert('刪除失敗: ' + (result.message || '未知錯誤'));
+            }
+          } catch (e) {
+            console.error(e);
+            alert('刪除失敗: 連線錯誤');
+          }
+        };
+        const duplicateProject = () => {
+          if (!editingProject.value.id) return;
+          const copy = JSON.parse(JSON.stringify(editingProject.value));
+          copy.id = 'proj-' + Date.now();
+          copy.name = copy.name + '（複製）';
+          // 重新產生所有 item ID 避免衝突
+          copy.items = (copy.items || []).map(item => ({ ...item, id: 'item-' + Date.now() + Math.random().toString(36).slice(2) }));
+          projects.value.push(copy);
+          closeProjectEditor();
+        };
+        const selectProjectTag = tag => { if (!editingProject.value.tags.find(t => t.id === tag.id)) editingProject.value.tags.push({ ...tag }); };
+        const addProjectTag = () => { if (!newProjectTagName.value.trim()) return; const existing = projectTagPool.value.find(t => t.name === newProjectTagName.value.trim()); if (existing) { selectProjectTag(existing); } else { const nt = { id: 'pt-' + Date.now(), name: newProjectTagName.value.trim(), color: colorPalette[Math.floor(Math.random() * colorPalette.length)] }; projectTagPool.value.push(nt); editingProject.value.tags.push({ ...nt }); } newProjectTagName.value = ''; };
+        const removeProjectTag = tag => { editingProject.value.tags = editingProject.value.tags.filter(t => t.id !== tag.id); };
+        const deletePoolTag = tag => { projectTagPool.value = projectTagPool.value.filter(t => t.id !== tag.id); if (editingProject.value.tags) editingProject.value.tags = editingProject.value.tags.filter(t => t.id !== tag.id); };
+        const openColorPickerForPoolTag = tag => { colorPickerTarget.value = tag; colorPickerType.value = 'pool'; showColorPicker.value = true; };
+        const startEditPoolTagName = tag => { editingTagTarget.value = tag; editingTagName.value = tag.name; showTagNameEditor.value = true; };
+        const addItem = () => { if (!currentProject.value) return; currentProject.value.items.push({ id: 'item-' + Date.now(), name: '新項目', duration: 30, type: 'flow', fixedTime: null, tags: [], note: '', image: null, link: '' }); nextTick(() => initSortable()); };
+        const deleteItem = item => { if (currentProject.value) currentProject.value.items = currentProject.value.items.filter(i => i.id !== item.id); };
+        const toggleItemType = item => { if (item.type === 'flow') { item.type = 'anchor'; item.fixedTime = getItemStartTime(currentProject.value.items.indexOf(item)); } else { item.type = 'flow'; item.fixedTime = null; if (!item.duration) item.duration = 30; } };
+        const openItemTagSelector = item => { selectedItem.value = item; showItemTagSelector.value = true; };
+        const closeItemTagSelector = () => { showItemTagSelector.value = false; selectedItem.value = null; newItemTagName.value = ''; };
+        const toggleItemTagDropdown = item => { if (showItemTagDropdown.value && selectedItem.value?.id === item.id) { showItemTagDropdown.value = false; selectedItem.value = null; } else { selectedItem.value = item; showItemTagDropdown.value = true; } };
+        const addTagToItem = tag => { if (!selectedItem.value.tags.find(t => t.id === tag.id)) selectedItem.value.tags.push({ ...tag }); closeItemTagSelector(); };
+        const addTagToItemFromDropdown = tag => { if (selectedItem.value && !selectedItem.value.tags.find(t => t.id === tag.id)) { selectedItem.value.tags.push({ ...tag }); } showItemTagDropdown.value = false; };
+        const addNewItemTag = () => { if (!newItemTagName.value.trim() || !currentProject.value || !selectedItem.value) return; const nt = { id: 'it-' + Date.now(), name: newItemTagName.value.trim(), color: colorPalette[Math.floor(Math.random() * colorPalette.length)] }; if (!currentProject.value.itemTagPool) currentProject.value.itemTagPool = []; currentProject.value.itemTagPool.push(nt); selectedItem.value.tags.push({ ...nt }); newItemTagName.value = ''; };
+        const deleteItemTagFromPool = tag => { if (currentProject.value?.itemTagPool) currentProject.value.itemTagPool = currentProject.value.itemTagPool.filter(t => t.id !== tag.id); };
+        const removeItemTag = (item, tag) => { item.tags = item.tags.filter(t => t.id !== tag.id); };
+        const startEditTagName = tag => { editingTagTarget.value = tag; editingTagName.value = tag.name; showTagNameEditor.value = true; };
+        const cancelEditTagName = () => { showTagNameEditor.value = false; editingTagTarget.value = null; editingTagName.value = ''; };
+        const saveEditTagName = () => { if (editingTagTarget.value && editingTagName.value.trim()) { editingTagTarget.value.name = editingTagName.value.trim(); } cancelEditTagName(); };
+        const uploadItemImage = (e, item) => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = ev => { item.image = ev.target.result; }; r.readAsDataURL(f); } };
+        const removeItemImage = item => { item.image = null; };
+        const openImageLightbox = (src) => { lightboxImage.value = src; };
+        const closeLightbox = () => { lightboxImage.value = null; };
+        const toggleLock = () => { if (currentProject.value) currentProject.value.isLocked = !currentProject.value.isLocked; };
+
+        // 分享專案連結 - 開新分頁預覽
+        const shareProject = () => {
+          if (!currentProject.value) return;
+          const shareUrl = `${window.location.origin}${window.location.pathname.replace('index.html', '')}view.php?id=${currentProject.value.id}`;
+          window.open(shareUrl, '_blank');
+        };
+
+        // 匯出網頁功能 - 生成獨立的唯讀 HTML 檔案
+        const exportHTML = () => {
+          if (!currentProject.value) return;
+          const p = currentProject.value;
+
+          // 計算所有項目的時間資訊
+          const itemsWithTime = p.items.map((item, index) => ({
+            ...item,
+            startTime: getItemStartTime(index),
+            endTime: getItemEndTime(index)
+          }));
+
+          // 生成時間軸資料
+          const timelineData = getTimelineData();
+          const timelineRange = getTimelineRange();
+
+          // 生成 HTML 內容
+          const html = `<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${p.name} - Rundown</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --card: #1e1e1e;
+      --border: #2d2d2d;
+      --text: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --blue: #3b82f6;
+      --cyan: #06b6d4;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 800px; margin: 0 auto; padding: 16px; }
+    header {
+      background: linear-gradient(135deg, var(--blue), var(--cyan));
+      padding: 24px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+    }
+    header h1 { font-size: 24px; font-weight: 700; margin-bottom: 12px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; opacity: 0.9; }
+    .meta-item { display: flex; align-items: center; gap: 6px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .tag {
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .timeline {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .timeline h2 { font-size: 14px; color: var(--text-secondary); margin-bottom: 12px; }
+    .timeline-bar {
+      position: relative;
+      height: 32px;
+      background: var(--bg);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .timeline-item {
+      position: absolute;
+      height: 100%;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .timeline-hours {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 4px; }
+    .item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .item-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .item-time {
+      background: var(--bg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--cyan);
+    }
+    .item-duration { font-size: 12px; color: var(--text-secondary); }
+    .item-name { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .item-note { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+    .item-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .item-image {
+      margin-top: 12px;
+      border-radius: 8px;
+      max-width: 100%;
+      max-height: 300px;
+      object-fit: cover;
+    }
+    .anchor-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(234, 179, 8, 0.2);
+      color: #eab308;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin-left: 8px;
+    }
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+    @media (max-width: 640px) {
+      .container { padding: 12px; }
+      header { padding: 16px; }
+      header h1 { font-size: 20px; }
+      .meta { gap: 12px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>${p.name}</h1>
+      <div class="meta">
+        <span class="meta-item">📅 ${p.date}</span>
+        <span class="meta-item">📍 ${p.location || '未設定'}</span>
+        <span class="meta-item">⏰ ${p.globalStartTime}</span>
+      </div>
+      ${p.tags?.length ? `<div class="tags">${p.tags.map(t => `<span class="tag" style="background:${t.color}25;color:${t.color}">${t.name}</span>`).join('')}</div>` : ''}
+    </header>
+
+    ${timelineData.length > 0 ? `
+    <div class="timeline">
+      <h2>時間軸</h2>
+      <div class="timeline-bar">
+        ${timelineData.map(item => {
+            const left = ((item.startMinutes - timelineRange.start) / (timelineRange.end - timelineRange.start) * 100);
+            const width = ((item.endMinutes - item.startMinutes) / (timelineRange.end - timelineRange.start) * 100);
+            return `<div class="timeline-item" style="left:${left}%;width:${width}%;background:${item.color}"></div>`;
+          }).join('')}
+      </div>
+      <div class="timeline-hours">
+        ${timelineRange.hours.map(h => `<span>${h}:00</span>`).join('')}
+      </div>
+      <div class="legend">
+        ${timelineData.map(item => `<span class="legend-item"><span class="legend-dot" style="background:${item.color}"></span>${item.name} (${item.startTime}-${item.endTime})</span>`).join('')}
+      </div>
+    </div>
+    ` : ''}
+
+    ${itemsWithTime.map(item => `
+    <div class="item">
+      <div class="item-header">
+        <div>
+          <span class="item-time">${item.startTime}</span>
+          ${item.type === 'anchor' ? '<span class="anchor-badge">⚓ 錨點</span>' : ''}
+        </div>
+        <span class="item-duration">${item.duration} 分鐘</span>
+      </div>
+      <div class="item-name">${item.name}</div>
+      ${item.note ? `<div class="item-note">${item.note}</div>` : ''}
+      ${item.tags?.length ? `<div class="item-tags">${item.tags.map(t => `<span class="tag" style="background:${t.color}25;color:${t.color}">${t.name}</span>`).join('')}</div>` : ''}
+      ${item.image ? `<img class="item-image" src="${item.image}" alt="${item.name}">` : ''}
+    </div>
+    `).join('')}
+
+    <footer>
+      由 Matterundown 匯出 · ${new Date().toLocaleDateString('zh-TW')}
+    </footer>
+  </div>
+</body>
+</html>`;
+
+          // 下載 HTML 檔案
+          const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `${p.name}-${p.date}.html`;
+          link.click();
+          URL.revokeObjectURL(url);
+        };
+
+        // 快速瀏覽收摺與完成狀態
+        const showQuickBrowse = ref(true);
+        const toggleCompleted = (item) => {
+          // 使用 Object.assign 確保 Vue 3 Proxy 正確追蹤新增屬性
+          Object.assign(item, { done: !item.done });
+        };
+
+        // 時間圖表功能
+        const showTimelineChart = ref(false);
+        const toggleTimelineChart = () => { showTimelineChart.value = !showTimelineChart.value; };
+        const getTimelineData = () => {
+          if (!currentProject.value) return [];
+          const items = currentProject.value.items;
+          const result = [];
+          let currentTime = timeToMinutes(currentProject.value.globalStartTime);
+
+          items.forEach((item, index) => {
+            const startTime = item.type === 'anchor' ? timeToMinutes(item.fixedTime) : currentTime;
+            const endTime = startTime + (item.duration || 0);
+            result.push({
+              id: item.id,
+              name: item.name,
+              startTime: minutesToTime(startTime),
+              endTime: minutesToTime(endTime),
+              startMinutes: startTime,
+              endMinutes: endTime,
+              duration: item.duration || 0,
+              type: item.type,
+              tags: item.tags,
+              color: item.tags[0]?.color || '#6B9DC9'
+            });
+            currentTime = endTime;
+          });
+          return result;
+        };
+        const getTimelineRange = () => {
+          if (!currentProject.value || !currentProject.value.items.length) return { start: 0, end: 1440, hours: [] };
+          const data = getTimelineData();
+          const minTime = Math.min(...data.map(d => d.startMinutes));
+          const maxTime = Math.max(...data.map(d => d.endMinutes));
+          const startHour = Math.floor(minTime / 60);
+          const endHour = Math.ceil(maxTime / 60);
+          const hours = [];
+          for (let h = startHour; h <= endHour; h++) { hours.push(h); }
+          // 加一點 padding 讓最後一個項目不頂格
+          return { start: startHour * 60, end: endHour * 60 + 30, hours };
+        };
+        const getTimelinePosition = (minutes) => {
+          const range = getTimelineRange();
+          const totalMinutes = range.end - range.start;
+          if (totalMinutes <= 0) return 0;
+          return ((minutes - range.start) / totalMinutes) * 100;
+        };
+        const getTimelineWidth = (startMinutes, endMinutes) => {
+          const range = getTimelineRange();
+          const totalMinutes = range.end - range.start;
+          if (totalMinutes <= 0) return 0;
+          return ((endMinutes - startMinutes) / totalMinutes) * 100;
+        };
+
+        const openColorPicker = (tag, type) => { colorPickerTarget.value = tag; colorPickerType.value = type; showColorPicker.value = true; };
+        const applyColor = color => { if (colorPickerTarget.value) colorPickerTarget.value.color = color; showColorPicker.value = false; colorPickerTarget.value = null; };
+        const editItemLink = item => { editingLinkItem.value = item; editingLink.value = item.link || ''; showLinkEditor.value = true; };
+        const closeLinkEditor = () => { showLinkEditor.value = false; editingLinkItem.value = null; editingLink.value = ''; };
+        const saveLinkEditor = () => { if (editingLinkItem.value) editingLinkItem.value.link = editingLink.value; closeLinkEditor(); };
+        const openLink = url => { if (url) window.open(url, '_blank'); };
+
+        let sortableInstance = null;
+        const initSortable = () => { const c = document.getElementById('items-container'); if (!c || !currentProject.value) return; if (sortableInstance) sortableInstance.destroy(); sortableInstance = new Sortable(c, { handle: '.drag-handle', animation: 150, ghostClass: 'sortable-ghost', disabled: currentProject.value.isLocked, onEnd: e => { const items = currentProject.value.items; const m = items.splice(e.oldIndex, 1)[0]; items.splice(e.newIndex, 0, m); } }); };
+        watch(() => currentProject.value?.isLocked, () => { nextTick(() => initSortable()); });
+
+        // 自動儲存資料變更到伺服器（只在非載入狀態時）
+        watch([projects, projectTagPool], () => {
+          if (isLoadingFromServer) return; // 載入中不觸發儲存
+          saveToStorage();
+          debouncedSave();
+        }, { deep: true });
+
+        // 初始化：檢查權限後從伺服器載入資料並開始輪詢
+        const initApp = async () => {
+          // 先檢查是否需要登入
+          const hasAccess = await checkAccess();
+          if (!hasAccess) {
+            // 需要登入，等待用戶輸入密碼
+            return;
+          }
+
+          syncStatus.value = 'syncing';
+          const serverLoaded = await loadFromServer();
+          if (!serverLoaded && projects.value.length === 0) {
+            // 離線且無本地資料，嘗試初始化示範資料
+            try {
+              await apiRequest('initDemo');
+              await loadFromServer();
+            } catch (e) { console.warn('初始化示範資料失敗:', e); }
+          }
+          startPolling();
+        };
+
+        // 頁面可見性變化時重新同步
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            loadFromServer(false);
+          }
+        });
+
+        // 網路狀態變化
+        window.addEventListener('online', () => {
+          isOnline.value = true;
+          loadFromServer();
+        });
+        window.addEventListener('offline', () => {
+          isOnline.value = false;
+          syncStatus.value = 'offline';
+        });
+
+        // 啟動應用
+        initApp();
+
+        return { currentView, currentProjectId, searchQuery, projects, projectTagPool, showProjectEditor, editingProject, newProjectTagName, showTagDropdown, showItemTagSelector, showItemTagDropdown, selectedItem, newItemTagName, showColorPicker, colorPalette, showLinkEditor, editingLink, showTagNameEditor, editingTagName, lightboxImage, currentProject, filteredProjects, currentProjectItemTags, getItemStartTime, getItemEndTime, getTimeGap, goHome, openProject, openProjectEditor, closeProjectEditor, saveProject, deleteProject, duplicateProject, selectProjectTag, addProjectTag, removeProjectTag, deletePoolTag, openColorPickerForPoolTag, startEditPoolTagName, addItem, deleteItem, toggleItemType, openItemTagSelector, closeItemTagSelector, toggleItemTagDropdown, addTagToItem, addTagToItemFromDropdown, addNewItemTag, deleteItemTagFromPool, removeItemTag, startEditTagName, cancelEditTagName, saveEditTagName, uploadItemImage, removeItemImage, openImageLightbox, closeLightbox, toggleLock, shareProject, exportHTML, openColorPicker, applyColor, editItemLink, closeLinkEditor, saveLinkEditor, openLink, showTimelineChart, toggleTimelineChart, getTimelineData, getTimelineRange, getTimelinePosition, getTimelineWidth, syncStatus, isOnline, showLoginScreen, loginPassword, loginError, loginLoading, handleLogin, showQuickBrowse, toggleCompleted };
+      }
+    }).mount('#app');
+  </script>
+</body>
+
+</html>

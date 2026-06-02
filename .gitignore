@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# 敏感設定（包含密碼）
+app/config.php
+
+# 使用者資料（專案行程、標籤、備份）
+app/data/*.json
+app/data/backups/
+
+# IDE / Editor
+.vscode/
+.idea/
